@@ -1,0 +1,9 @@
+/Binaries/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/.idea/
+/.vs/
+/.vscode/
+/*.sln
+/*.xcworkspace

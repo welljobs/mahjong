@@ -1,0 +1,18 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.9",
+  "Category": "Games",
+  "Description": "Qianshan 3D Mahjong mobile prototype",
+  "Modules": [
+    {
+      "Name": "Qianshan",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ],
+  "TargetPlatforms": [
+    "Android",
+    "IOS",
+    "Mac"
+  ]
+}

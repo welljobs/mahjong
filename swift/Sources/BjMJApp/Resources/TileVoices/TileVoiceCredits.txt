@@ -1,0 +1,11 @@
+黔山牌社 · 贵州麻将语音来源
+
+语音取自腾讯《欢乐麻将》Mac 网页版 SoundAB 音频包中的 sound/GuiZhou/Man 和 sound/GuiZhou/Woman。
+资源索引：https://hlmj.huanle.qq.com/game/h5Mac/assets/SoundAB/config.d0fb1.json
+原版游戏：https://hlmj.huanle.qq.com/game/h5Mac/index.html
+
+每套声音包含一至九万、一至九筒、一至九条，以及碰、杠、胡牌、自摸、报听。
+本应用保留原声的速度、音调与时长，将 MP3 降低 3 dB 并转码为 AAC，配合牌桌音效播放。
+文件名中的 man 和 woman 对应来源音频包中的男女声目录。voice-man-wan-8 与 voice-woman-wan-8 分别对应 gz_man_8wan 与 gz_woman_8wan。动作 zimo 对应源文件 hu_zimo。
+
+权利归原权利人所有。公开资源索引未载明第三方游戏商用或再分发许可。

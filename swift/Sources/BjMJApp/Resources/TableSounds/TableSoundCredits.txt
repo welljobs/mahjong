@@ -1,0 +1,11 @@
+黔山牌社 · 牌桌音效
+
+原作：みんなの創作支援サイトＴスタ / T-STUDIO
+来源：https://tnosite.com/zh/board-game_casino_mahjong_sound-effects-3/
+使用条款：https://tnosite.com/agreement/
+英文条款：https://tnosite.com/en/agreement-4/
+
+本游戏将原音裁剪、淡入淡出并调整音量，编码为 AAC，用于牌局动作反馈。
+出牌采用四种单张落桌声，选牌采用单张倒下声，摸牌采用拿起一摞牌的片段。
+碰、杠采用两种多张落桌声，开局采用洗牌片段，胡牌采用整排推倒声。
+音效版权由 T-STUDIO 保留。作者允许游戏及商业作品使用；素材单独分发或销售受作者条款约束。
