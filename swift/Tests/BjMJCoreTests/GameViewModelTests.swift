@@ -89,14 +89,25 @@ final class GameViewModelTests: XCTestCase {
             let game = GameEngine(config: config, seed: 1871, dealer: 2)
             game.deal()
             XCTAssertTrue(game.discard(ChickenScore.wuGuJi))
+            while game.phase == .claiming {
+                guard game.passNextAvailableClaim() else {
+                    return XCTFail("Could not advance the discard")
+                }
+            }
+            XCTAssertEqual(game.currentSeat, 3)
+            game.setHand([ChickenScore.yaoJi], seat: 3)
+            XCTAssertTrue(game.discard(ChickenScore.yaoJi))
             let vm = GameViewModel(defaults: defaults, engine: game, computerStepDelay: 480_000_000,
                                    tableAudio: RecordedTableAudio())
             XCTAssertEqual(vm.isChargingChickenDiscard(seat: 2, index: 0), enabled)
+            XCTAssertEqual(vm.isChargingChickenDiscard(seat: 3, index: 0), enabled)
             config.chickenEnabled.toggle()
             vm.saveRuleConfig(config)
             XCTAssertEqual(vm.isChargingChickenDiscard(seat: 2, index: 0), enabled)
+            XCTAssertEqual(vm.isChargingChickenDiscard(seat: 3, index: 0), enabled)
             vm.newGame(seed: 777)
             XCTAssertFalse(vm.isChargingChickenDiscard(seat: 2, index: 0))
+            XCTAssertFalse(vm.isChargingChickenDiscard(seat: 3, index: 0))
             vm.leaveTable()
         }
     }

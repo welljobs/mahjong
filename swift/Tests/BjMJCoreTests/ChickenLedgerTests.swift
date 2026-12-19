@@ -123,6 +123,61 @@ final class ChickenLedgerTests: XCTestCase {
         }
     }
 
+    func testEachChickenKindGetsItsOwnChargingPremiumWithoutDoubleCounting() {
+        let firsts = [FirstChickenDiscard(card: 19, seat: 0), FirstChickenDiscard(card: 17, seat: 0)]
+        for (flip, share) in [(5, 12), (16, 36)] {
+            let records = ChickenScore.collect(
+                listeningSeats: [0,1,2,3], hands: [], discards: [[19,17,19,17]],
+                flippedCard: flip, firstChickenDiscards: firsts
+            )
+            XCTAssertEqual(records.filter { $0.kind == .chongFeng }.map(\.card).sorted(), [17,19])
+            XCTAssertEqual(records.filter { $0.kind == .yao || $0.kind == .wuGu }.count, 2)
+            assertPayments(records, [[0,0,0,0], [share,0,0,0], [share,0,0,0], [share,0,0,0]],
+                           net: [3*share,-share,-share,-share])
+
+            let bao = ChickenScore.collect(
+                listeningSeats: [1,2], hands: [], discards: [[19,17,19,17]],
+                flippedCard: flip, firstChickenDiscards: firsts
+            )
+            XCTAssertEqual(bao.filter { $0.kind == .chongFeng && $0.isBao }.count, 4)
+            assertPayments(bao, [[0,share,share,0], [0,0,0,0], [0,0,0,0], [0,0,0,0]],
+                           net: [-2*share,share,share,0])
+        }
+        XCTAssertTrue(ChickenScore.collect(
+            listeningSeats: [1,2], hands: [], discards: [[19,17,19,17]],
+            flippedCard: 5, firstChickenDiscards: firsts, baoEnabled: false
+        ).isEmpty)
+    }
+
+    func testClaimedBambooKeepsItsResponsibilityWhileDotsKeepTheirChargingPremium() {
+        let records = ChickenScore.collect(
+            listeningSeats: [0,1,2,3], hands: [], discards: [[], [], [17,17]],
+            exposedMelds: [[], [ChickenMeld(cards: [19,19,19], isGang: false)]],
+            flippedCard: 5,
+            firstChickenDiscards: [FirstChickenDiscard(card: 19, seat: 0, claimantSeat: 1),
+                                   FirstChickenDiscard(card: 17, seat: 2)]
+        )
+        XCTAssertEqual(records.filter { $0.kind == .chongFeng }.map(\.card), [17])
+        XCTAssertEqual(records.filter { $0.kind == .responsibility }.map(\.card), [19])
+        assertPayments(records, [[0,8,6,0], [0,0,6,0], [0,6,0,0], [0,6,6,0]],
+                       net: [-14,14,12,-12])
+    }
+
+    func testBothClaimedChickenKindsKeepTheirOwnResponsibilityPayments() {
+        let records = ChickenScore.collect(
+            listeningSeats: [1,3], hands: [], discards: [],
+            exposedMelds: [[], [ChickenMeld(cards: [19,19,19], isGang: false)],
+                           [], [ChickenMeld(cards: [17,17,17,17], isGang: true)]],
+            flippedCard: 5,
+            firstChickenDiscards: [FirstChickenDiscard(card: 19, seat: 0, claimantSeat: 1),
+                                   FirstChickenDiscard(card: 17, seat: 2, claimantSeat: 3)]
+        )
+        XCTAssertFalse(records.contains { $0.kind == .chongFeng })
+        XCTAssertEqual(records.filter { $0.kind == .responsibility }.map(\.card).sorted(), [17,19])
+        assertPayments(records, [[0,8,0,8], [0,0,0,8], [0,6,0,10], [0,6,0,0]],
+                       net: [-16,12,-16,20])
+    }
+
     func testFirstChickenPungAndKongSettleLiabilityInBothDirections() {
         // These are the only chicken tiles in each snapshot. The claimed
         // discard is in seat 0's meld, never also in seat 1's river.

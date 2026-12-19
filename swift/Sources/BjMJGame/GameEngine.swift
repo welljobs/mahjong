@@ -25,9 +25,7 @@ public final class GameEngine {
     private var lastDiscardIsHotCannon = false
     // 杠牌者获得资格，杠后第一次弃牌即触发热炮，不要求打出补牌。
     private var hotCannonEligibleSeat: Int?
-    private var firstChickenDiscarder: Int?
-    private var firstChickenCard: Int?
-    private var firstChickenClaimant: Int?
+    private var firstChickenDiscards: [Int: FirstChickenDiscard] = [:]
     private var currentDiscardIsFirstChicken = false
     private var currentRound = 0
     private var baoTingWindowSeats: Set<Int> = []
@@ -41,9 +39,12 @@ public final class GameEngine {
     public var isRobbingGang: Bool { pendingBuGang != nil }
 
     public func isChargingChickenDiscard(seat: Int, index: Int) -> Bool {
-        guard config.chickenEnabled, firstChickenClaimant == nil,
-              seat == firstChickenDiscarder, let card = firstChickenCard else { return false }
-        // The first chicken stays in its river slot unless it is claimed.
+        guard config.chickenEnabled, players.indices.contains(seat),
+              players[seat].discards.indices.contains(index) else { return false }
+        let card = players[seat].discards[index]
+        guard let first = firstChickenDiscards[card], first.claimantSeat == nil,
+              first.seat == seat else { return false }
+        // Each kind's first chicken stays in its river slot unless it is claimed.
         // Later discards of the same tile still score as ordinary chickens.
         return players[seat].discards.firstIndex(of: card) == index
     }
@@ -482,9 +483,8 @@ public final class GameEngine {
         players[seat] = player
 
         if let discarder, discarder != seat {
-            if currentDiscardIsFirstChicken, firstChickenDiscarder == discarder,
-               firstChickenCard == card {
-                firstChickenClaimant = seat
+            if currentDiscardIsFirstChicken, firstChickenDiscards[card]?.seat == discarder {
+                firstChickenDiscards[card]?.claimantSeat = seat
             }
             removeClaimedDiscard(card, from: discarder)
         }
@@ -547,9 +547,9 @@ public final class GameEngine {
                     }
                 },
                 flippedCard: flipped,
-                firstChickenDiscarder: firstChickenDiscarder,
-                firstChickenCard: firstChickenCard,
-                firstChickenClaimant: firstChickenClaimant,
+                firstChickenDiscards: [ChickenScore.yaoJi, ChickenScore.wuGuJi].compactMap {
+                    firstChickenDiscards[$0]
+                },
                 baoEnabled: true
             )
             : []
@@ -677,9 +677,8 @@ public final class GameEngine {
     }
 
     private func recordChickenDiscard(_ card: Int, seat: Int) {
-        if ChickenScore.isFixedChicken(card), firstChickenDiscarder == nil {
-            firstChickenDiscarder = seat
-            firstChickenCard = card
+        if ChickenScore.isFixedChicken(card), firstChickenDiscards[card] == nil {
+            firstChickenDiscards[card] = FirstChickenDiscard(card: card, seat: seat)
             currentDiscardIsFirstChicken = true
         }
     }

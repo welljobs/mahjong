@@ -47,13 +47,13 @@ final class GameEngineTests: XCTestCase {
         XCTAssertEqual(game.currentSeat, 1)
     }
 
-    func testChargingChickenMarksOnlyItsOriginalDiscardAcrossTurns() {
+    func testEachChickenKindMarksOnlyItsOriginalDiscardAcrossTurns() {
         let chickens = [ChickenScore.yaoJi, ChickenScore.wuGuJi]
         for first in chickens {
             let other = first == ChickenScore.yaoJi ? ChickenScore.wuGuJi : ChickenScore.yaoJi
             let game = GameEngine(seed: 42)
             game.deal()
-            for card in [1, 2, 3, 5, first, other, 6, 8, first] {
+            for card in [1, 2, 3, 5, first, other, 6, 8, first, other] {
                 game.setHand([card], seat: game.currentSeat)
                 XCTAssertTrue(game.discard(card))
                 while game.phase == .claiming {
@@ -61,16 +61,28 @@ final class GameEngineTests: XCTestCase {
                 }
             }
             XCTAssertEqual(game.players[0].discards, [1, first, first])
+            XCTAssertEqual(game.players[1].discards, [2, other, other])
             for player in game.players {
                 for index in player.discards.indices {
                     XCTAssertEqual(game.isChargingChickenDiscard(seat: player.seat, index: index),
-                                   player.seat == 0 && index == 1)
+                                   (player.seat == 0 || player.seat == 1) && index == 1)
                 }
             }
+            XCTAssertFalse(game.isChargingChickenDiscard(seat: -1, index: 0))
+            XCTAssertFalse(game.isChargingChickenDiscard(seat: 4, index: 0))
+            XCTAssertFalse(game.isChargingChickenDiscard(seat: 0, index: -1))
+            XCTAssertFalse(game.isChargingChickenDiscard(seat: 0, index: 3))
+            guard let drawn = game.lastDrawn else { return XCTFail("Expected the next player's draw") }
+            game.setHand([1,2,3,10,11,12,19,20,21,22,23,24,drawn.card,drawn.card], seat: drawn.seat)
+            XCTAssertTrue(game.selfDrawWin(seat: drawn.seat))
+            let charges = game.settlement?.chickenDetails.filter { $0.kind == .chongFeng } ?? []
+            XCTAssertEqual(charges.map(\.card).sorted(), chickens.sorted())
+            XCTAssertTrue(charges.contains { $0.card == first && $0.payerSeats == [0] })
+            XCTAssertTrue(charges.contains { $0.card == other && $0.payerSeats == [1] })
         }
     }
 
-    func testClaimedFirstChickenDoesNotMarkAnotherChicken() throws {
+    func testClaimedFirstChickenDoesNotMarkLaterCopiesButAllowsTheOtherKind() throws {
         for kind in [ClaimKind.peng, .gang] {
             let game = GameEngine(seed: 1871, dealer: 2)
             game.deal()
@@ -83,7 +95,35 @@ final class GameEngineTests: XCTestCase {
             XCTAssertFalse(game.isChargingChickenDiscard(seat: 2, index: 0))
             let next = kind == .peng ? chicken : ChickenScore.yaoJi
             XCTAssertTrue(game.discard(next))
-            XCTAssertFalse(game.isChargingChickenDiscard(seat: 0, index: 0))
+            XCTAssertEqual(game.isChargingChickenDiscard(seat: 0, index: 0), next == ChickenScore.yaoJi)
+        }
+    }
+
+    func testClaimingOneFirstChickenPreservesTheOtherKindsMarker() throws {
+        for chicken in [ChickenScore.yaoJi, ChickenScore.wuGuJi] {
+            let other = chicken == ChickenScore.yaoJi ? ChickenScore.wuGuJi : ChickenScore.yaoJi
+            for kind in [ClaimKind.peng, .gang] {
+                let game = GameEngine(seed: 42)
+                game.deal()
+                game.setHand([other], seat: 0)
+                game.setHand([chicken], seat: 1)
+                game.setHand([chicken, chicken, chicken], seat: 2)
+                game.setHand([1], seat: 3)
+                XCTAssertTrue(game.discard(other))
+                XCTAssertTrue(game.passAllClaims())
+                XCTAssertEqual(game.currentSeat, 1)
+                XCTAssertTrue(game.discard(chicken))
+                let claim = try XCTUnwrap(game.collectClaims().first { $0.seat == 2 && $0.kind == kind })
+                XCTAssertTrue(game.apply(claim: claim))
+
+                XCTAssertTrue(game.isChargingChickenDiscard(seat: 0, index: 0))
+                XCTAssertTrue(game.players[1].discards.isEmpty)
+                XCTAssertFalse(game.isChargingChickenDiscard(seat: 1, index: 0))
+                game.setHand([chicken], seat: 2)
+                XCTAssertTrue(game.discard(chicken))
+                XCTAssertFalse(game.isChargingChickenDiscard(seat: 2, index: 0))
+                XCTAssertTrue(game.isChargingChickenDiscard(seat: 0, index: 0))
+            }
         }
     }
 

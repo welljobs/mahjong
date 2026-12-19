@@ -89,6 +89,19 @@ public enum ChickenKind: String, Sendable {
     }
 }
 
+/// 幺鸡、乌骨鸡分别记录本局首张弃牌及其碰杠归属。
+public struct FirstChickenDiscard: Sendable {
+    public let card: Int
+    public let seat: Int
+    public var claimantSeat: Int?
+
+    public init(card: Int, seat: Int, claimantSeat: Int? = nil) {
+        self.card = card
+        self.seat = seat
+        self.claimantSeat = claimantSeat
+    }
+}
+
 public struct ChickenMeld: Sendable {
     public let cards: [Int]
     public let isGang: Bool

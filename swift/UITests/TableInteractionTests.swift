@@ -96,6 +96,11 @@ final class TableInteractionTests: XCTestCase {
         #endif
     }
 
+    private func tiles(named name: String, in container: XCUIElement) -> XCUIElementQuery {
+        container.descendants(matching: .any).matching(NSPredicate(
+            format: "label == %@ OR title == %@", name, name))
+    }
+
     private func checkTableFits(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(app.buttons["hand.tile.0"].waitForExistence(timeout: timeout), file: file, line: line)
         let window = app.windows.firstMatch.frame
@@ -276,12 +281,8 @@ final class TableInteractionTests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
         #endif
-        // The opposite player discarded the first chicken in slot 4 and an identical one in slot 6.
+        // The opposite player discarded the first bamboo chicken in slot 4 and another in slot 6.
         let app = launch("opponentWinsKongFourWan")
-        func tiles(named name: String, in container: XCUIElement) -> XCUIElementQuery {
-            container.descendants(matching: .any).matching(NSPredicate(
-                format: "label == %@ OR title == %@", name, name))
-        }
         let table = app.descendants(matching: .any).matching(identifier: "table.surface").firstMatch
         let charge = tiles(named: "1条，冲锋鸡", in: table)
         let ordinary = tiles(named: "1条，鸡牌", in: table)
@@ -305,6 +306,35 @@ final class TableInteractionTests: XCTestCase {
         XCTAssertLessThan(historyCharge.firstMatch.frame.midX, historyOrdinary.firstMatch.frame.midX)
         attach("座位明细中的冲锋鸡", app)
         press(app.buttons["seat.history.close"])
+    }
+
+    func testEachChickenKindHasItsOwnChargingMarker() {
+        #if os(iOS)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        #endif
+        // You discard the first bamboo, then west discards the first eight dots.
+        // North later discards another eight dots, which remains ordinary.
+        let app = launch("opponentKongsFourWan")
+        let table = app.descendants(matching: .any).matching(identifier: "table.surface").firstMatch
+        let bamboo = tiles(named: "1条，冲锋鸡", in: table)
+        let dots = tiles(named: "8筒，冲锋鸡", in: table)
+        XCTAssertTrue(bamboo.firstMatch.waitForExistence(timeout: timeout))
+        XCTAssertTrue(dots.firstMatch.waitForExistence(timeout: timeout))
+        XCTAssertEqual(bamboo.count, 1)
+        XCTAssertEqual(dots.count, 1)
+        XCTAssertEqual(tiles(named: "8筒，鸡牌", in: table).count, 1)
+        attach("幺鸡与乌骨鸡各自的冲锋标记", app)
+
+        for (seat, name) in [(0, "1条，冲锋鸡"), (3, "8筒，冲锋鸡"), (2, "8筒，鸡牌")] {
+            press(app.buttons["table.seat.\(seat)"])
+            let history = app.scrollViews.containing(.button, identifier: "seat.history.close").firstMatch
+            let chicken = tiles(named: name, in: history)
+            XCTAssertTrue(chicken.firstMatch.waitForExistence(timeout: timeout))
+            XCTAssertEqual(chicken.count, 1)
+            attach("座位\(seat) · \(name)", app)
+            press(app.buttons["seat.history.close"])
+        }
     }
 
     func testOpenSeatChooseTileAndDiscard() {

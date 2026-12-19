@@ -22,17 +22,7 @@ public enum ChickenScore {
         isFixedChicken(chickenCard(from: flippedCard))
     }
 
-    /// 收集鸡分记录。
-    /// - Parameters:
-    ///   - listeningSeats: 实际听牌的座位集合，不要求主动报听
-    ///   - hands: 各座位当前手牌
-    ///   - discards: 各座位本局打出的牌
-    ///   - exposedMelds: 各座位已亮出的碰/杠牌组
-    ///   - flippedCard: 胡牌时翻开的第一张牌（定本鸡）
-    ///   - firstChickenDiscarder: 本局第一个打出幺鸡或乌骨鸡的座位
-    ///   - firstChickenCard: 本局第一个打出的幺鸡或乌骨鸡
-    ///   - firstChickenClaimant: 碰/杠走首只鸡的座位
-    ///   - baoEnabled: 是否启用包鸡（未听牌者已亮出的鸡牌赔给听牌者）
+    /// 兼容只提供一种鸡首张记录的调用方。
     public static func collect(
         listeningSeats: Set<Int>,
         hands: [[Int]],
@@ -44,17 +34,43 @@ public enum ChickenScore {
         firstChickenClaimant: Int?,
         baoEnabled: Bool = true
     ) -> [ChickenRecord] {
+        var firstDiscards: [FirstChickenDiscard] = []
+        if let seat = firstChickenDiscarder, let card = firstChickenCard {
+            firstDiscards.append(FirstChickenDiscard(card: card, seat: seat, claimantSeat: firstChickenClaimant))
+        }
+        return collect(listeningSeats: listeningSeats, hands: hands, discards: discards,
+                       exposedMelds: exposedMelds, flippedCard: flippedCard,
+                       firstChickenDiscards: firstDiscards, baoEnabled: baoEnabled)
+    }
+
+    /// 收集鸡分记录，幺鸡与乌骨鸡的首张各自结算。
+    /// - Parameters:
+    ///   - listeningSeats: 实际听牌的座位集合，不要求主动报听
+    ///   - hands: 各座位当前手牌
+    ///   - discards: 各座位本局打出的牌
+    ///   - exposedMelds: 各座位已亮出的碰/杠牌组
+    ///   - flippedCard: 胡牌时翻开的第一张牌（定本鸡）
+    ///   - firstChickenDiscards: 两种固定鸡各自的首张记录，每种最多一条
+    ///   - baoEnabled: 是否启用包鸡（未听牌者已亮出的鸡牌赔给听牌者）
+    public static func collect(
+        listeningSeats: Set<Int>,
+        hands: [[Int]],
+        discards: [[Int]],
+        exposedMelds: [[ChickenMeld]] = [],
+        flippedCard: Int,
+        firstChickenDiscards: [FirstChickenDiscard],
+        baoEnabled: Bool = true
+    ) -> [ChickenRecord] {
         var records: [ChickenRecord] = []
         let fanPai = chickenCard(from: flippedCard)
         let gold = isGoldChicken(flippedCard)
 
         for seat in listeningSeats {
             var discardedTiles = discards[safe: seat] ?? []
-            if firstChickenClaimant == nil,
-               firstChickenDiscarder == seat,
-               let firstChickenCard,
-               let index = discardedTiles.firstIndex(of: firstChickenCard) {
-                discardedTiles.remove(at: index)
+            for first in firstChickenDiscards where first.claimantSeat == nil && first.seat == seat {
+                if let index = discardedTiles.firstIndex(of: first.card) {
+                    discardedTiles.remove(at: index)
+                }
             }
             let tiles = (hands[safe: seat] ?? []) + discardedTiles
             let counts = HandCounts(tiles)
@@ -90,11 +106,10 @@ public enum ChickenScore {
             let receivers = listeningSeats.sorted()
             for seat in 0..<4 where !listeningSeats.contains(seat) {
                 var discardedTiles = discards[safe: seat] ?? []
-                if firstChickenClaimant == nil,
-                   firstChickenDiscarder == seat,
-                   let firstChickenCard,
-                   let index = discardedTiles.firstIndex(of: firstChickenCard) {
-                    discardedTiles.remove(at: index)
+                for first in firstChickenDiscards where first.claimantSeat == nil && first.seat == seat {
+                    if let index = discardedTiles.firstIndex(of: first.card) {
+                        discardedTiles.remove(at: index)
+                    }
                 }
                 let out = HandCounts(discardedTiles)
                 for receiver in receivers {
@@ -136,9 +151,20 @@ public enum ChickenScore {
             }
         }
 
-        if firstChickenClaimant == nil,
-           let seat = firstChickenDiscarder,
-           let card = firstChickenCard {
+        for first in firstChickenDiscards {
+            let seat = first.seat
+            let card = first.card
+            if let claimant = first.claimantSeat {
+                guard listeningSeats.contains(seat) || listeningSeats.contains(claimant) else { continue }
+                let recipient = listeningSeats.contains(claimant) ? claimant : seat
+                let payer = recipient == claimant ? seat : claimant
+                records.append(ChickenRecord(
+                    kind: .responsibility, ownerSeat: recipient,
+                    payerSeats: [payer], card: card, isBao: !listeningSeats.contains(payer),
+                    isGold: gold
+                ))
+                continue
+            }
             if listeningSeats.contains(seat) {
                 records.append(ChickenRecord(
                     kind: .chongFeng, ownerSeat: seat,
@@ -154,18 +180,6 @@ public enum ChickenScore {
             }
         }
 
-        if let discarder = firstChickenDiscarder,
-           let card = firstChickenCard,
-           let claimant = firstChickenClaimant,
-           listeningSeats.contains(discarder) || listeningSeats.contains(claimant) {
-            let recipient = listeningSeats.contains(claimant) ? claimant : discarder
-            let payer = recipient == claimant ? discarder : claimant
-            records.append(ChickenRecord(
-                kind: .responsibility, ownerSeat: recipient,
-                payerSeats: [payer], card: card, isBao: !listeningSeats.contains(payer),
-                isGold: gold
-            ))
-        }
         return records
     }
 
