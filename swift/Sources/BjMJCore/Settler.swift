@@ -112,15 +112,15 @@ public enum Settler {
     }
 
     /// 黄牌查叫：流局时未听牌者向每个听牌者赔付其牌型番数。
-    /// 四人全听或全未听时只结算已经成立的豆分。
+    /// 黄庄不计鸡分、豆分；四人全听或全未听时均为零分。
     public static func drawCheck(
         listeningSeats: Set<Int>,
         patterns: [Int: BjPattern],
-        douRecords: [DouRecord] = [],
+        douRecords _: [DouRecord] = [],
         revealedPlayers: [SeatReveal] = []
     ) -> Settlement {
         var result = Settlement(
-            douDetails: douRecords,
+            notes: ["黄庄后鸡、豆均不计分。"],
             revealedPlayers: revealedPlayers
         )
         let listening = listeningSeats.filter { (0..<4).contains($0) }
@@ -132,8 +132,7 @@ public enum Settler {
         for seat in listening {
             let pattern = patterns[seat] ?? .pingHu
             result.winners.append(SeatSettlement(
-                seat: seat, pattern: pattern, patternPoints: pattern.points,
-                douScore: douScoreFor(seat: seat, records: douRecords)
+                seat: seat, pattern: pattern, patternPoints: pattern.points
             ))
         }
         result.loserSeats = notListening

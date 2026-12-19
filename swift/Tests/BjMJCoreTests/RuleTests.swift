@@ -417,17 +417,45 @@ final class RuleTests: XCTestCase {
         XCTAssertTrue(allListening.winners.isEmpty)
     }
 
-    func testDouTransfersAreSettledWhenTheHandDraws() {
+    func testDrawCheckIgnoresAllDouKindsForEveryListeningState() {
+        let records = [
+            DouRecord(kind: .ming, seat: 0, card: 1, fromSeat: 1),
+            DouRecord(kind: .men, seat: 2, card: 2),
+            DouRecord(kind: .zhuanWan, seat: 3, card: 3, fromSeat: 0)
+        ]
+        let cases: [(listening: Set<Int>, net: [Int])] = [
+            ([], [0, 0, 0, 0]),
+            ([0, 1, 2, 3], [0, 0, 0, 0]),
+            ([0, 2], [50, -30, 10, -30])
+        ]
+        for testCase in cases {
+            let draw = Settler.drawCheck(
+                listeningSeats: testCase.listening,
+                patterns: [0: .xiaoQiDui, 2: .pingHu],
+                douRecords: records
+            )
+
+            XCTAssertEqual((0..<4).map { draw.scoreChanges[$0, default: 0] }, testCase.net)
+            XCTAssertTrue(draw.douDetails.isEmpty)
+            XCTAssertTrue(draw.chickenDetails.isEmpty)
+            XCTAssertTrue(draw.winners.allSatisfy { $0.douScore == 0 && $0.chickenScore == 0 })
+        }
+    }
+
+    func testThreeListeningPlayersReceiveOnlyFivePointsAfterDrawnMingGangs() {
         let draw = Settler.drawCheck(
-            listeningSeats: [],
-            patterns: [:],
+            listeningSeats: [0, 1, 2],
+            patterns: [0: .pingHu, 1: .pingHu, 2: .pingHu],
             douRecords: [
-                DouRecord(kind: .ming, seat: 0, card: 1, fromSeat: 1),
-                DouRecord(kind: .men, seat: 2, card: 2)
+                DouRecord(kind: .ming, seat: 2, card: 6, fromSeat: 0),
+                DouRecord(kind: .ming, seat: 2, card: 27, fromSeat: 3),
+                DouRecord(kind: .ming, seat: 3, card: 20, fromSeat: 0)
             ]
         )
 
-        XCTAssertEqual(draw.scoreChanges, [0: 0, 1: -10, 2: 15, 3: -5])
+        XCTAssertEqual(draw.scoreChanges, [0: 5, 1: 5, 2: 5, 3: -15])
+        XCTAssertEqual(draw.winners.map(\.total), [5, 5, 5])
+        XCTAssertTrue(draw.douDetails.isEmpty)
     }
 
     func testSettlementTotal() {

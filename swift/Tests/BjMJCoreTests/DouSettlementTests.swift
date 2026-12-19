@@ -72,13 +72,13 @@ final class DouSettlementTests: XCTestCase {
         XCTAssertEqual(result.chickenDetails.first { $0.kind == .responsibility }?.payerSeats, [0])
     }
 
-    func testConcealedGangStillPaysThreeSharesAlongsideDrawCheck() throws {
+    func testConcealedGangAndEnabledChickensDoNotScoreAfterDrawCheck() throws {
         let game = deal(seed: 227, hands: [
             [2,2,2,2,3,4,5,6,10,11,12,22,23,24],
             [1,8,9,12,12,15,16,18,21,24,25,25,27],
             [1,5,8,9,13,14,18,19,19,20,21,26,27],
             [3,3,5,10,14,15,16,20,20,22,23,23,27],
-        ])
+        ], chicken: true)
         XCTAssertTrue(game.declareGang(seat: 0, card: 2))
         // Keep each resting hand intact by discarding every draw through exhaustion.
         while game.phase == .discarding {
@@ -87,13 +87,16 @@ final class DouSettlementTests: XCTestCase {
             passClaims(in: game)
         }
 
-        let result = try settled(game, net: [30, -10, -10, -10])
+        let result = try settled(game, net: [15, -5, -5, -5])
         XCTAssertEqual(result.winners.map(\.seat), [0])
         let winner = try XCTUnwrap(result.winners.first)
         XCTAssertEqual(winner.pattern, .pingHu)
         XCTAssertEqual(result.pointsPayout(for: winner), 15)
-        XCTAssertEqual(winner.douScore, 15)
-        XCTAssertEqual(result.douDetails.map(\.kind), [.men])
+        XCTAssertEqual(winner.douScore, 0)
+        XCTAssertEqual(winner.chickenScore, 0)
+        XCTAssertEqual(game.douRecords.map(\.kind), [.men])
+        XCTAssertTrue(result.douDetails.isEmpty)
+        XCTAssertTrue(result.chickenDetails.isEmpty)
     }
 
     /// Seat one pungs four of characters and draws its fourth copy on its next turn.
