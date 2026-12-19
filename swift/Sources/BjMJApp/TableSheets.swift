@@ -232,6 +232,7 @@ struct SettlementView: View {
     @Environment(\.dismiss) private var dismiss
     let settlement: Settlement
     let result: GameEvent?
+    var guiCard: Int = 0
     let onNewGame: () -> Void
 
     var body: some View {
@@ -288,8 +289,9 @@ struct SettlementView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 if let result, result.kind == .hu, Card.suit(of: result.card) != nil {
-                    MahjongTileView(card: result.card, tileWidth: 36)
-                        .accessibilityLabel("胡牌张 " + Card.string(result.card))
+                    MahjongTileView(card: result.card, wildcard: result.card == guiCard, tileWidth: 36)
+                        .accessibilityLabel("胡牌张 " + Card.string(result.card)
+                                            + (result.card == guiCard ? "，癞子" : ""))
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text("本局结算").font(.subheadline.weight(.medium))
@@ -368,7 +370,7 @@ struct SettlementView: View {
             ScrollView(.horizontal, showsIndicators: true) {
                 HStack(spacing: 3) {
                     ForEach(Array(cards.enumerated()), id: \.offset) { _, card in
-                        MahjongTileView(card: card, small: true)
+                        MahjongTileView(card: card, small: true, wildcard: card == guiCard)
                     }
                 }.padding(.vertical, 4)
             }

@@ -171,7 +171,8 @@ struct TableScene: View {
                 HStack(spacing: 0) {
                     ForEach(Array(meld.cards.enumerated()), id: \.offset) { index, card in
                         let back = meld.kind == .anGang && (seat != vm.humanSeat || index == 0 || index == 3)
-                        MahjongTileView(card: card, small: true, faceDown: back, tileWidth: rack.publicWidth)
+                        MahjongTileView(card: card, small: true, faceDown: back,
+                                        wildcard: vm.isWildcard(card), tileWidth: rack.publicWidth)
                     }
                 }
             }
@@ -256,7 +257,7 @@ struct TableScene: View {
                            latest: Bool) -> some View {
         MahjongTileView(card: card, small: true, rotationDegrees: rotation, highlight: latest,
                         chicken: isChicken(card), chargingChicken: vm.isChargingChickenDiscard(seat: seat, index: index),
-                        tileWidth: width)
+                        wildcard: vm.isWildcard(card), tileWidth: width)
     }
 
     private func seatHistory(_ seat: Int) -> some View {
@@ -276,7 +277,7 @@ struct TableScene: View {
                             ForEach(Array(meld.cards.enumerated()), id: \.offset) { _, card in
                                 MahjongTileView(card: card, small: true,
                                                 faceDown: meld.kind == .anGang && seat != vm.humanSeat && vm.phase != .gameOver,
-                                                chicken: isChicken(card), tileWidth: 22)
+                                                chicken: isChicken(card), wildcard: vm.isWildcard(card), tileWidth: 22)
                             }
                         }
                     }

@@ -113,6 +113,34 @@ final class GameViewModelTests: XCTestCase {
     }
 
     @MainActor
+    func testWildcardMarkerUsesCurrentHandRulesUntilTheNextDeal() {
+        let (defaults, suite) = isolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var config = RuleConfig()
+        config.guiCard = 1
+        let game = GameEngine(config: config, seed: 777)
+        game.deal()
+        let vm = GameViewModel(defaults: defaults, engine: game, tableAudio: RecordedTableAudio())
+        defer { vm.leaveTable() }
+
+        XCTAssertTrue(vm.isWildcard(1))
+        XCTAssertFalse(vm.isWildcard(2))
+        config.guiCard = ChickenScore.yaoJi
+        vm.saveRuleConfig(config)
+        XCTAssertTrue(vm.isWildcard(1), "Saving settings must not relabel the hand in progress")
+        XCTAssertFalse(vm.isWildcard(ChickenScore.yaoJi))
+
+        vm.newGame(seed: 777)
+        XCTAssertFalse(vm.isWildcard(1))
+        XCTAssertTrue(vm.isWildcard(ChickenScore.yaoJi))
+        config.guiCard = 0
+        vm.saveRuleConfig(config)
+        XCTAssertTrue(vm.isWildcard(ChickenScore.yaoJi))
+        vm.newGame(seed: 777)
+        XCTAssertFalse((0...Card.count).contains { vm.isWildcard($0) })
+    }
+
+    @MainActor
     func testBaoTingAnnouncesOnceWithoutReadingTheDrawnTile() throws {
         let (defaults, suite) = isolatedDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }

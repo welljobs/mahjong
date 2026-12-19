@@ -100,7 +100,8 @@ private struct GameTableView: View {
         .sheet(isPresented: $vm.showLog) { logbook }
         .sheet(isPresented: $vm.showSettlement) {
             if let settlement = vm.settlement {
-                SettlementView(settlement: settlement, result: vm.roundResult) { vm.newGame() }
+                SettlementView(settlement: settlement, result: vm.roundResult,
+                               guiCard: vm.guiCardForCurrentGame) { vm.newGame() }
             }
         }
     }
@@ -241,7 +242,8 @@ private struct GameTableView: View {
                     card: card, selected: isSelected, recommended: suggested,
                     drawn: index == drawnIndex,
                     highlight: vm.availableClaims.contains { $0.card == card && ($0.kind == .peng || $0.kind == .gang) },
-                    chicken: vm.chickenEnabledForCurrentGame && ChickenScore.isFixedChicken(card), tileWidth: tileWidth
+                    chicken: vm.chickenEnabledForCurrentGame && ChickenScore.isFixedChicken(card),
+                    wildcard: vm.isWildcard(card), tileWidth: tileWidth
                 )
                 Group {
                     if playable {

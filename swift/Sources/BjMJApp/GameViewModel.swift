@@ -80,23 +80,41 @@ final class GameViewModel: ObservableObject {
         var nextSeed: UInt64?
         #if DEBUG
         if let scenario = ProcessInfo.processInfo.environment["QIANSHAN_UI_TEST_SCENARIO"],
-           ["deal", "selfDraw", "claimEightDots", "opponentKongsFourWan", "opponentWinsKongFourWan"].contains(scenario) {
+           ["deal", "selfDraw", "claimEightDots", "opponentKongsFourWan", "opponentWinsKongFourWan",
+            "wildcardOneWan", "wildcardChicken"].contains(scenario) {
             let suite = "com.qianshan.mahjong.ui-tests"
             defaults = UserDefaults(suiteName: suite)!
             defaults.removePersistentDomain(forName: suite)
             let engine: GameEngine
+            var config = RuleConfig()
+            if scenario == "wildcardOneWan" { config.guiCard = 1 }
+            if scenario == "wildcardChicken" { config.guiCard = ChickenScore.yaoJi }
             switch scenario {
             case "claimEightDots": engine = GameEngine(seed: 1871, dealer: 2)
             case "opponentKongsFourWan": engine = GameEngine(seed: 212)
             case "opponentWinsKongFourWan": engine = GameEngine(seed: 197627)
-            default: engine = GameEngine(seed: 777)
+            case "wildcardChicken": engine = GameEngine(config: config, seed: 212)
+            default: engine = GameEngine(config: config, seed: 777)
             }
             engine.deal()
-            if scenario == "selfDraw", let drawn = engine.lastDrawn?.card {
+            if scenario == "wildcardOneWan" {
+                // Three opponents expose a wildcard; the human retains one for a winning hand.
+                for seat in 0..<4 {
+                    let card = seat == 0 ? 2 : 1
+                    var hand = engine.players[seat].hand
+                    hand[0] = card
+                    engine.setHand(hand, seat: seat)
+                    precondition(engine.discard(card))
+                    while engine.phase == .claiming { precondition(engine.passNextAvailableClaim()) }
+                    engine.drawTile()
+                }
+            }
+            if (scenario == "selfDraw" || scenario == "wildcardOneWan"), let drawn = engine.lastDrawn?.card {
                 engine.setHand([1,2,3, 4,5,6, 10,11,12, 19,20,21, drawn,drawn], seat: 0)
             } else if scenario == "claimEightDots" {
                 _ = engine.discard(ChickenScore.wuGuJi)
-            } else if scenario == "opponentKongsFourWan" || scenario == "opponentWinsKongFourWan" {
+            } else if scenario == "opponentKongsFourWan" || scenario == "opponentWinsKongFourWan"
+                        || scenario == "wildcardChicken" {
                 prepareFourWanRivers(engine)
             }
             // Keep the hand after settlement reproducible as well as the opening deal.
@@ -507,6 +525,14 @@ final class GameViewModel: ObservableObject {
 
     var chickenEnabledForCurrentGame: Bool {
         engine.config.chickenEnabled
+    }
+
+    var guiCardForCurrentGame: Int {
+        engine.config.guiCard
+    }
+
+    func isWildcard(_ card: Int) -> Bool {
+        (1...Card.count).contains(card) && card == guiCardForCurrentGame
     }
 
     func isChargingChickenDiscard(seat: Int, index: Int) -> Bool {

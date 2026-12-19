@@ -101,6 +101,12 @@ final class TableInteractionTests: XCTestCase {
             format: "label == %@ OR title == %@", name, name))
     }
 
+    private func wildcardTiles(_ name: String, in container: XCUIElement) -> XCUIElementQuery {
+        container.descendants(matching: .any).matching(NSPredicate(
+            format: "(label BEGINSWITH %@ AND label CONTAINS %@) OR (title BEGINSWITH %@ AND title CONTAINS %@)",
+            name + "，", "癞子", name + "，", "癞子"))
+    }
+
     private func checkTableFits(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(app.buttons["hand.tile.0"].waitForExistence(timeout: timeout), file: file, line: line)
         let window = app.windows.firstMatch.frame
@@ -361,6 +367,74 @@ final class TableInteractionTests: XCTestCase {
         attach("出牌记录", app)
         press(app.buttons["关闭"])
         XCTAssertTrue(seat.waitForExistence(timeout: timeout))
+    }
+
+    func testOneWanWildcardAppearsInHandRiversHistoryAndSettlement() {
+        #if os(iOS)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        #endif
+        let app = launch("wildcardOneWan")
+        let oneWan = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND (label BEGINSWITH %@ OR title BEGINSWITH %@)",
+            "hand.tile.", "1万", "1万"))
+        XCTAssertTrue(oneWan.firstMatch.waitForExistence(timeout: timeout))
+        for tile in oneWan.allElementsBoundByIndex {
+            XCTAssertTrue(caption(tile).contains("癞子"))
+        }
+        let table = app.descendants(matching: .any).matching(identifier: "table.surface").firstMatch
+        XCTAssertEqual(wildcardTiles("1万", in: table).count, 3)
+        XCTAssertEqual(wildcardTiles("2万", in: table).count, 0)
+        attach("一万癞子在手牌和三侧牌河中的标记", app)
+
+        for seat in 1...3 {
+            press(app.buttons["table.seat.\(seat)"])
+            let history = app.scrollViews.containing(.button, identifier: "seat.history.close").firstMatch
+            XCTAssertTrue(wildcardTiles("1万", in: history).firstMatch.waitForExistence(timeout: timeout))
+            XCTAssertEqual(wildcardTiles("1万", in: history).count, 1)
+            if seat == 1 { attach("一万癞子的弃牌详情", app) }
+            press(app.buttons["seat.history.close"])
+        }
+
+        press(app.buttons["action.hu"])
+        XCTAssertTrue(visibleText("本局结算", in: app).waitForExistence(timeout: timeout))
+        let revealedHands = visibleText("四家明牌", in: app)
+        revealInSheet(revealedHands, in: app)
+        let settlement = app.scrollViews.containing(.staticText, identifier: "四家明牌").firstMatch
+        XCTAssertTrue(wildcardTiles("1万", in: settlement).firstMatch.waitForExistence(timeout: timeout))
+        XCTAssertEqual(wildcardTiles("2万", in: settlement).count, 0)
+        attach("结算明牌中的一万癞子", app)
+        app.terminate()
+
+        let disabled = launch("deal")
+        XCTAssertTrue(disabled.buttons["hand.tile.0"].waitForExistence(timeout: timeout))
+        let marked = disabled.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@ OR title CONTAINS %@", "癞子", "癞子"))
+        XCTAssertEqual(marked.count, 0, "A new hand with wildcards disabled must not retain any marker")
+    }
+
+    func testWildcardAndChargingChickenMarkersCoexist() {
+        #if os(iOS)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        #endif
+        let app = launch("wildcardChicken")
+        let table = app.descendants(matching: .any).matching(identifier: "table.surface").firstMatch
+        let chargingWildcard = wildcardTiles("1条", in: table).matching(NSPredicate(
+            format: "label CONTAINS %@ OR title CONTAINS %@", "冲锋鸡", "冲锋鸡"))
+        XCTAssertTrue(chargingWildcard.firstMatch.waitForExistence(timeout: timeout))
+        XCTAssertEqual(chargingWildcard.count, 1)
+        XCTAssertEqual(wildcardTiles("8筒", in: table).count, 0)
+        XCTAssertEqual(tiles(named: "8筒，冲锋鸡", in: table).count, 1)
+        attach("癞子与冲锋鸡角标同时显示", app)
+        press(app.buttons["table.seat.0"])
+        let history = app.scrollViews.containing(.button, identifier: "seat.history.close").firstMatch
+        let historyWildcard = wildcardTiles("1条", in: history).matching(NSPredicate(
+            format: "label CONTAINS %@ OR title CONTAINS %@", "冲锋鸡", "冲锋鸡"))
+        XCTAssertTrue(historyWildcard.firstMatch.waitForExistence(timeout: timeout))
+        XCTAssertEqual(historyWildcard.count, 1)
+        attach("弃牌详情中的癞子与冲锋鸡", app)
+        press(app.buttons["seat.history.close"])
     }
 
     #if os(iOS)

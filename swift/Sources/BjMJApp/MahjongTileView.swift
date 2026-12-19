@@ -13,6 +13,7 @@ struct MahjongTileView: View {
     var highlight = false
     var chicken = false
     var chargingChicken = false
+    var wildcard = false
     var tileWidth: CGFloat? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -20,6 +21,7 @@ struct MahjongTileView: View {
     init(card: Int, small: Bool = false, large: Bool = false, faceDown: Bool = false,
          rotationDegrees: Double = 0, selected: Bool = false, recommended: Bool = false,
          drawn: Bool = false, highlight: Bool = false, chicken: Bool = false, chargingChicken: Bool = false,
+         wildcard: Bool = false,
          tileWidth: CGFloat? = nil) {
         self.card = card
         self.small = small
@@ -32,6 +34,7 @@ struct MahjongTileView: View {
         self.highlight = highlight
         self.chicken = chicken
         self.chargingChicken = chargingChicken
+        self.wildcard = wildcard
         self.tileWidth = tileWidth
     }
 
@@ -39,12 +42,14 @@ struct MahjongTileView: View {
     private var height: CGFloat { width * 1.38 }
     private var sideways: Bool { abs(rotationDegrees.truncatingRemainder(dividingBy: 180)) == 90 }
     private var sealSize: CGFloat { max(8.5, min(17, width * 0.37)) }
+    private var hasSeal: Bool { !faceDown && (chargingChicken || wildcard) }
 
     private var spokenName: String {
         if faceDown { return "暗牌" }
         var descriptions = [Card.string(card)]
         if chargingChicken { descriptions.append("冲锋鸡") }
         else if chicken { descriptions.append("鸡牌") }
+        if wildcard { descriptions.append("癞子") }
         if drawn { descriptions.append("刚摸到") }
         if selected { descriptions.append("已选中") }
         if recommended { descriptions.append("建议出牌") }
@@ -62,9 +67,11 @@ struct MahjongTileView: View {
             } else {
                 model.face(at: width).fill(faceDown ? TilePrint.green : TilePrint.paper)
             }
-            if chargingChicken || selected || highlight {
+            if hasSeal || selected || highlight {
                 model.outline(at: width)
-                    .stroke(chargingChicken ? TilePrint.red : TilePrint.amber, lineWidth: 0.039 * width)
+                    .stroke(!faceDown && chargingChicken ? TilePrint.red
+                            : selected || highlight ? TilePrint.amber : TilePrint.blue,
+                            lineWidth: 0.039 * width)
             }
         }
         .frame(width: width, height: height)
@@ -83,18 +90,14 @@ struct MahjongTileView: View {
         .rotationEffect(.degrees(rotationDegrees))
         .frame(width: sideways ? height : width, height: sideways ? width : height)
         .overlay(alignment: .topTrailing) {
-            if chargingChicken {
-                // Keep the seal upright on the two sideways rivers.
-                let edge = sealSize
-                let seal = RoundedRectangle(cornerRadius: edge * 0.20, style: .continuous)
-                Text("冲")
-                    .font(.system(size: edge * 0.78, weight: .bold))
-                    .foregroundColor(.white)
-                    .frame(width: edge, height: edge)
-                    .background(seal.fill(TilePrint.red))
-                    .overlay(seal.strokeBorder(TilePrint.paper, lineWidth: 0.7))
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+            if hasSeal {
+                // Keep both seals upright, including on the two sideways rivers.
+                HStack(spacing: 1) {
+                    if wildcard { seal("赖", background: TilePrint.blue, foreground: TilePrint.amber) }
+                    if chargingChicken { seal("冲", background: TilePrint.red, foreground: .white) }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
         }
         .padding(.leading, drawn ? min(12, width * 0.19) : 0)
@@ -102,6 +105,17 @@ struct MahjongTileView: View {
         .accessibilityLabel(Text(spokenName))
         .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.81), value: selected)
     }
+
+    private func seal(_ text: String, background: Color, foreground: Color) -> some View {
+        let shape = RoundedRectangle(cornerRadius: sealSize * 0.20, style: .continuous)
+        return Text(text)
+            .font(.system(size: sealSize * 0.78, weight: .bold))
+            .foregroundColor(foreground)
+            .frame(width: sealSize, height: sealSize)
+            .background(shape.fill(background))
+            .overlay(shape.strokeBorder(TilePrint.paper, lineWidth: 0.7))
+    }
+
     @ViewBuilder private var printLayer: some View {
         if faceDown {
             TileBackPrint().padding(width * 0.09)
@@ -110,7 +124,7 @@ struct MahjongTileView: View {
             ZStack {
                 let artwork = TileFacePrint(suit: suit, rank: rank, indexed: width >= 34)
                     .padding(width * 0.016)
-                if chargingChicken {
+                if hasSeal {
                     // Reserve the end nearest the screen-upright seal before rotating the tile.
                     artwork.aspectRatio(1 / TileBody.faceHeight, contentMode: .fit)
                         .padding(rotationDegrees == -90 ? .bottom : .top, sealSize)
@@ -122,13 +136,14 @@ struct MahjongTileView: View {
                         .font(.system(size: width * 0.185, weight: .bold, design: .serif))
                         .foregroundColor(suit == .wan ? TilePrint.red : TilePrint.blue)
                         .frame(maxWidth: .infinity, maxHeight: .infinity,
-                               alignment: chargingChicken && rotationDegrees == 90 ? .topTrailing : .topLeading)
+                               alignment: hasSeal && rotationDegrees == 90 ? .topTrailing : .topLeading)
                         .padding(.horizontal, width * 0.10).padding(.top, width * 0.055)
                 }
                 if chicken && !chargingChicken {
                     Circle().fill(TilePrint.red)
                         .frame(width: max(2.4, width * 0.074), height: max(2.4, width * 0.074))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity,
+                               alignment: wildcard ? .bottomTrailing : .topTrailing)
                         .padding(width * 0.10)
                 }
                 if recommended {

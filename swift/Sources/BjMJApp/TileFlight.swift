@@ -44,6 +44,7 @@ final class TileFlight: ObservableObject {
         let source: CGRect
         let chicken: Bool
         let chargingChicken: Bool
+        let wildcard: Bool
     }
     fileprivate static let duration: TimeInterval = 0.31
     @Published fileprivate(set) var active: Trip?
@@ -64,7 +65,8 @@ final class TileFlight: ObservableObject {
         active = Trip(card: card, index: count,
                       source: source.face.offsetBy(dx: offset.width, dy: offset.height),
                       chicken: vm.chickenEnabledForCurrentGame && ChickenScore.isFixedChicken(card),
-                      chargingChicken: vm.isChargingChickenDiscard(seat: vm.humanSeat, index: count))
+                      chargingChicken: vm.isChargingChickenDiscard(seat: vm.humanSeat, index: count),
+                      wildcard: vm.isWildcard(card))
     }
 
     fileprivate func finish(_ trip: Trip) {
@@ -154,7 +156,8 @@ private struct AirborneTile: View {
             let height = min(65, hypot(dx, dy) * 0.20) * arch
             let width = trip.source.width + (end.width - trip.source.width) * u
             MahjongTileView(card: trip.card, small: u >= 0.5, chicken: trip.chicken,
-                           chargingChicken: trip.chargingChicken, tileWidth: trip.source.width)
+                           chargingChicken: trip.chargingChicken, wildcard: trip.wildcard,
+                           tileWidth: trip.source.width)
                 .scaleEffect(width / trip.source.width)
                 .rotation3DEffect(.degrees(Double(-53 * arch)), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
                 .rotationEffect(.degrees(Double(max(-9, min(9, dx / 22)) * arch)))
